@@ -1,248 +1,337 @@
-# Change Blindness v2.6 — flicker paradigm, 3 changes, click localisation
+# Change Blindness v2.6
 
-A photograph flickers between two versions, separated by blanks (Rensink
-flicker paradigm). Between the two versions **three objects change** at once:
-each disappears, or changes colour. The participant **clicks directly on every
-change** they find; each one found is framed in green. The order in which the
-3 changes are found (and the time to each) ranks the objects of the
-photograph for attention.
+Expérience de **cécité au changement** (paradigme du *flicker* ; Rensink, O'Regan & Clark, 1997) : une photo clignote entre deux versions séparées par un écran gris, et **trois objets changent en même temps** (ils disparaissent ou changent de couleur). Le participant **clique sur chaque changement** qu'il trouve. L'ordre et le temps de découverte des 3 changements indiquent quels objets de la scène attirent l'attention.
 
-Every photograph comes from **COCO-FreeView** (Chen et al., 2022): 10 observers
-viewed it freely for 5 s with an eye tracker, so the participants' change
-detection can be compared with real fixations, and both with the saliency maps
-of image classifiers (ResNet-50, ViT-B/16).
+**Question de recherche.** Les objets que les humains remarquent sont-ils ceux qui comptent pour les réseaux de neurones de vision (ResNet-50, ViT-B/16, DINO) ? Et quelle mesure des réseaux s'en approche le plus : leurs **cartes de saillance** (Grad-CAM, attention) ou la **perturbation de leurs représentations internes** par le changement ?
 
-Built with [goxpyriment](https://github.com/chrplr/goxpyriment) (Go, SDL3).
+Toutes les photos viennent de **COCO-FreeView** (Chen et al., 2022) : 10 observateurs les ont regardées librement pendant 5 s avec un oculomètre. On peut donc aussi comparer la détection des changements au regard humain.
 
-## Repository layout
+- **Passer l'expérience en ligne :** https://justinveras2546.github.io/Change-Blindness-v2.6/
+- **Analyse des données :** [`analyse.ipynb`](analyse.ipynb) (28 participants)
+- Programmée avec [goxpyriment](https://github.com/chrplr/goxpyriment) (Go, SDL3).
 
-| Path | Contents |
-|------|----------|
-| `main.go`, `main_test.go` | The experiment and its tests |
-| `stimuli/` | Photographs, variants, masks and regions (embedded in the binary) |
-| `tools/` | Python scripts: stimulus pipeline and analyses |
-| `saliency/` | Model outputs: Grad-CAM maps and values, attention maps, representation distances, caption importance |
-| `data/` | Participants' data files (`.csv`, one row per changed object) |
-| `results/` | Results of the analyses (figures and text reports; summary in `results/RESULTATS.md`) |
-| `web/`, `.github/workflows/pages.yml` | Browser version (WebAssembly) and its publication on GitHub Pages |
+---
 
-## Building and running
+## Sommaire
 
-Go 1.25 or later. SDL is embedded in the binary: nothing else to install.
+1. [Contenu du dépôt](#1-contenu-du-dépôt)
+2. [Lancer l'expérience sur son ordinateur](#2-lancer-lexpérience-sur-son-ordinateur)
+3. [Version en ligne (navigateur)](#3-version-en-ligne-navigateur)
+4. [Récupérer les données](#4-récupérer-les-données)
+5. [Reproduire les résultats](#5-reproduire-les-résultats)
+6. [Déroulement de l'expérience](#6-déroulement-de-lexpérience)
+7. [Format des données](#7-format-des-données)
+8. [Stimuli](#8-stimuli)
+9. [Références](#9-références)
+
+---
+
+## 1. Contenu du dépôt
+
+| Chemin | Contenu |
+|--------|---------|
+| `main.go`, `main_test.go` | Le programme de l'expérience et ses tests |
+| `stimuli/` | Les 46 photos, leurs variantes, masques et régions (intégrés dans l'exécutable) |
+| `web/index.html` | Page de la version navigateur (pseudo, âge, envoi automatique des résultats) |
+| `.github/workflows/pages.yml` | Publication automatique de la version navigateur sur GitHub Pages |
+| `data/` | Données des participants (un `.csv` par session) et `participants.csv` (liste des sessions et exclusions) |
+| `saliency/` | Mesures des réseaux et du regard, déjà calculées (voir [section 5](#5-reproduire-les-résultats)) |
+| `analyse.ipynb` | **L'analyse complète**, avec ses résultats et figures |
+| `requirements-analysis.txt` | Paquets Python nécessaires au notebook |
+| `tools/` | Scripts Python : fabrication des stimuli et calcul des mesures des réseaux |
+| `results/` | Premières analyses sur une session pilote (12 novembre 2026, un seul sujet) ; remplacées par `analyse.ipynb` |
+
+---
+
+## 2. Lancer l'expérience sur son ordinateur
+
+### Installation
+
+Il suffit d'installer **Go 1.25 ou plus récent** : https://go.dev/dl/. SDL (la bibliothèque d'affichage) est intégrée à l'exécutable, il n'y a rien d'autre à installer.
+
+Puis récupérer le dépôt :
 
 ```bash
-go run . -w -s 1           # windowed, subject 1
-./build.sh                 # or build.bat on Windows: makes a Change-Blindness binary
+git clone https://github.com/justinveras2546/Change-Blindness-v2.6.git
+cd Change-Blindness-v2.6
 ```
 
-Data files (`Change-Blindness-v2.6_sub-<id>_date-….csv`) are written to
-`goxpy_data/` in the home directory; copy the `.csv` files (not the
-`-info.txt` files, which hold the computer's user and host names) to `data/`
-to analyse them.
+### Lancer
 
+```bash
+go run . -w -s 1          # en fenêtre, participant n° 1
+go run . -s 1             # en plein écran (conditions réelles)
+```
 
-## Stimuli
+Le premier lancement télécharge les dépendances Go et compile (une minute environ). On quitte à tout moment avec **Échap**.
 
-`stimuli/` holds, per scene, `original.jpg`, the variants as patches
-`vK_patch.jpg` (each changes one object; only the rectangle where the variant
-differs from the original is stored, at `patch_x`, `patch_y` in the manifest,
-which keeps the stimuli at 16 MB instead of 61 MB), the mask of that object `vK_mask.png` (black on white,
-used to score the clicks) and `vK_region.png`, the region the program pastes
-from the patch onto the original (the mask widened by 25 px, which covers
-every pixel the change touched, split with the neighbours where two regions
-meet). All are 1024×768. `stimuli/manifest.csv` lists the variants: changed
-object (COCO category), whether it is the main object, and the type of change.
+Pour fabriquer un exécutable à distribuer :
 
-They are built from COCO 2017 (val and train) by the scripts in `tools/`:
+```bash
+./build.sh                # macOS / Linux → ./Change-Blindness -s 1
+build.bat                 # Windows       → Change-Blindness.exe -s 1
+```
 
-| Step | Script | What it does |
-|------|--------|--------------|
-| 1 | `select_scenes.py --freeview` | Among the COCO-FreeView photographs, keeps those with one large, central, non-person object and at least 4 other small objects clear of it. Excludes "NoDerivs" licences. |
-| 2 | `make_variants.py` | Crops to 4:3, resizes to 1024×768, and makes one variant per object: hue rotation (man-made, saturated objects only), or erasure with LaMa inpainting (small objects only). Outside the changed region a variant is the original, pixel for pixel. |
-| 3 | `contact_sheets.py` | Close-ups original / variant of every change, for review. |
-| 4 | `export_stimuli.py --freeview` | Drops the variants listed in `tools/rejected.txt` (bad inpainting, food recoloured, etc.), keeps the COCO-FreeView scenes with at least 3 changes left, writes the regions, copies them to `stimuli/`. |
+### Options
 
-The working files (COCO download, Python environment, LaMa weights,
-eye-tracking file) go to `build/`, which git ignores. To rebuild from scratch (Windows paths):
+| Option | Par défaut | Rôle |
+|--------|-----------|------|
+| `-s N` | — | Numéro du participant : il fixe le tirage des photos et des changements (le même numéro redonne la même session) |
+| `-w` | non | Mode fenêtre (1024×768) au lieu du plein écran |
+| `-d N` | -1 | Écran à utiliser (-1 = écran principal) |
+| `-pseudo X`, `-age N` | — | Pseudo et âge, enregistrés dans le fichier `-info.txt` |
+| `-n N` | 25 | Nombre de photos par participant |
+| `-max MS` | 15000 | Durée maximale d'un essai (ms) |
+| `-tolerance PX` | 25 | Un clic à moins de cette distance d'un objet changé le trouve |
+| `-practice` | true | Essais d'entraînement au début (`-practice=false` pour les sauter) |
+
+### Où sont les résultats ?
+
+Dans le dossier `goxpy_data/` du dossier personnel (`C:\Users\<nom>\goxpy_data\` sous Windows), un fichier par session :
+- `Change-Blindness-v2.6_sub-<numéro>_date-<date>.csv` : les données ;
+- `…-info.txt` : informations sur la session (pseudo, âge, mais aussi nom de l'ordinateur et de l'utilisateur : **ne pas le partager**).
+
+Pour les analyser, copier le `.csv` dans `data/` (voir [section 4](#4-récupérer-les-données)).
+
+### Tests
+
+```bash
+go test ./...
+```
+
+Ils vérifient notamment que les deux versions d'une photo sont identiques au pixel près en dehors des 3 objets changés, et que les gros changements sont tirés moins souvent.
+
+---
+
+## 3. Version en ligne (navigateur)
+
+La même expérience tourne dans le navigateur (compilée en WebAssembly) : https://justinveras2546.github.io/Change-Blindness-v2.6/
+
+- Le participant entre un **pseudo** et son **âge**, puis passe l'expérience en plein écran.
+- À la fin, les résultats sont **envoyés automatiquement** à [DataPipe](https://pipe.jspsych.org) (de Leeuw, 2024), qui les dépose sur le projet OSF de l'expérimentateur. Si l'envoi échoue, le fichier est téléchargé et le participant est invité à l'envoyer par e-mail.
+
+---
+
+## 4. Récupération des données
+
+### Ce qui a été fait
+
+1. **Collecte.** Les participants ont passé la version en ligne. À la fin de chaque session, DataPipe a déposé les résultats sur le stockage OSF du projet.
+2. **Téléchargement.** Tout le dossier OSF a été téléchargé d'un coup : 37 archives `.zip`, une par session, nommées `Change-Blindness-v2.6_sub-<id>_date-<date>.zip`. Chaque archive contient deux fichiers :
+   - `…csv` : les essais (une ligne par changement, voir section 7) ;
+   - `…-info.txt` : le pseudo, l'âge et des informations sur l'ordinateur.
+3. **Tri.** Les 37 `.csv` ont été copiés dans `data/`. Les `.zip` et les `-info.txt` restent **hors du dépôt**, car les `-info.txt` contiennent le nom de l'ordinateur du participant.
+4. **Liste des sessions.** `data/participants.csv` a été rempli avec une ligne par session (colonnes ci-dessous) :
+   - l'âge est recopié depuis le `-info.txt` ;
+   - les comptes sont calculés depuis le `.csv` ;
+   - chaque session est marquée retenue ou exclue, selon les critères ci-dessous.
+5. **Analyse.** `analyse.ipynb` lit `data/participants.csv` et ne charge que les sessions avec `excluded = 0` (voir section 5).
+
+| Colonne | Contenu |
+|---------|---------|
+| `file` | Nom du `.csv` dans `data/` |
+| `subject_id`, `date` | Numéro de session et date (dans le nom du fichier) |
+| `age` | Âge (dans le `-info.txt`) |
+| `main_trials`, `changes_found`, `false_clicks` | Nombre de photos, de changements trouvés et de clics à côté |
+| `excluded`, `reason` | `1` si la session est exclue, et pourquoi |
+
+Critères d'exclusion, fixés avant de regarder les résultats :
+
+| Critère | Sessions exclues |
+|---------|------------------|
+| Session incomplète (moins de 25 photos) | 4 |
+| Répétition d'une session déjà passée (rechargement de la page : seule la première est gardée) | 2 |
+| Clics au hasard (plus de 25 clics à côté des changements) | 2 |
+| Expérimentateur | 1 |
+
+Avec ces critères, **28 sessions sont retenues sur 37**.
+
+### Ajouter de nouvelles données (à la main)
+
+1. **Récupérer le fichier.**
+   - Session en ligne : télécharger la nouvelle archive depuis OSF et la décompresser **hors du dépôt**. Si l'envoi automatique avait échoué, le participant a envoyé le fichier par e-mail.
+   - Session locale : les fichiers sont dans `goxpy_data/` (section 2).
+2. **Copier le `.csv`** dans `data/`, sans le renommer. Ne pas copier le `-info.txt`.
+3. **Ajouter une ligne** à la fin de `data/participants.csv` :
+   - `file`, `subject_id` et `date` se lisent dans le nom du fichier ;
+   - `age` se lit dans le `-info.txt` ;
+   - les trois comptes se calculent avec la commande ci-dessous ;
+   - `excluded` vaut `0`, ou `1` si un critère d'exclusion s'applique ; dans ce cas, mettre la raison dans `reason`.
+
+   ```bash
+   python -c "import pandas as pd, sys; m = pd.read_csv(sys.argv[1], dtype=str).query('phase == \"main\"'); t = m.drop_duplicates('trial'); print('main_trials', m.trial.nunique(), '| changes_found', (m.found.str.lower() == 'true').sum(), '| false_clicks', sum(len([x for x in str(s).split('|') if x and x != 'nan']) for s in t.false_clicks))" data/<fichier>.csv
+   ```
+
+4. **Relancer le notebook** (section 5, niveau 1). Tous les chiffres et toutes les figures sont recalculés avec la nouvelle session.
+
+---
+
+## 5. Reproduire les résultats
+
+Il y a trois niveaux, du plus simple au plus lourd. **Le niveau 1 suffit à reproduire toutes les figures et tous les chiffres du notebook** : les mesures des réseaux et du regard sont déjà calculées dans `saliency/`.
+
+### Niveau 1 — Relancer l'analyse (quelques minutes, pas de GPU)
+
+Python 3.10 ou plus récent (testé avec Python 3.12, pandas 2.3, NumPy 2.5, SciPy 1.18, matplotlib 3.11). Depuis la racine du dépôt :
+
+```bash
+python -m venv build/venv-analyse
+build/venv-analyse/Scripts/activate          # Windows (Git Bash)
+# source build/venv-analyse/bin/activate     # macOS / Linux
+pip install -r requirements-analysis.txt
+```
+
+Puis, au choix :
+
+```bash
+jupyter notebook analyse.ipynb               # ouvrir et exécuter les cellules une à une
+jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 analyse.ipynb   # tout relancer d'un coup
+```
+
+Le notebook doit être exécuté **depuis la racine du dépôt** (il lit `data/`, `stimuli/` et `saliency/`). L'exécution complète prend 2 à 4 minutes.
+
+**Ce que contient le notebook**
+
+| Section | Contenu |
+|---------|---------|
+| 1. Participants | Sessions reçues, exclusions, âge |
+| 2. Mesures par objet | Rassemble pour chaque changement les mesures des réseaux, du regard et des descriptions COCO |
+| 3. Statistiques descriptives | Taux de détection, temps de découverte, exemples d'essais |
+| 4. Trouvé en premier | Le changement trouvé en 1er est-il celui que chaque mesure classe en tête ? (test t de Student sur les 28 participants, graphique par participant) |
+| 5. Cartes humaines objet par objet | Score de détection de chaque objet, plafond de bruit, corrélations avec les mesures |
+| 6. Exemples | Photos coloriées selon le score humain, le regard et la distance DINO |
+| 7. Oculométrie et descriptions COCO | Où regardent les humains (COCO-FreeView) comparé aux cartes des réseaux ; objets cités dans les descriptions |
+| 8. Contrôle bas niveau | Différence de pixels, LPIPS, saillance bas niveau |
+| 9. Couche par couche | Distance des représentations à chaque profondeur des réseaux |
+| 10. Robustesse | Comparaison des réseaux par bootstrap |
+| 11. Analyses secondaires | Type de changement, apparition / disparition, apprentissage, différences individuelles, biais spatiaux |
+| 12. Conclusions | Résultats, interprétation et limites, puis références |
+
+### Niveau 2 — Recalculer les mesures des réseaux (GPU conseillé)
+
+Les fichiers de `saliency/` viennent des scripts de `tools/`. Pour les recalculer, il faut PyTorch et quelques paquets (les fichiers de travail vont dans `build/`, ignoré par git) :
 
 ```bash
 python -m venv build/venv
-build/venv/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cu124
-build/venv/Scripts/python -m pip install numpy pillow opencv-python-headless pycocotools
-# COCO annotations_trainval2017.zip and val2017.zip -> build/coco/
-# big-lama.pt (github.com/enesmsahin/simple-lama-inpainting releases) -> build/models/
-build/venv/Scripts/python tools/select_scenes.py --freeview
-build/venv/Scripts/python tools/make_variants.py
-build/venv/Scripts/python tools/contact_sheets.py
-build/venv/Scripts/python tools/export_stimuli.py --freeview
-build/venv/Scripts/python tools/make_patches.py
+build/venv/Scripts/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124   # ou sans --index-url pour la version CPU
+build/venv/Scripts/python -m pip install numpy scipy matplotlib pillow opencv-python-headless pycocotools timm grad-cam lpips
 ```
 
-`make_patches.py` replaces each full variant `vK.jpg` by its patch;
-`tools/stim.py` rebuilds full variants for the analysis scripts.
+| Fichier produit dans `saliency/` | Script | Contenu |
+|---|---|---|
+| `model_saliency.csv`, `maps/` | `tools/model_saliency.py` | Grad-CAM (Selvaraju et al., 2017) et distance des représentations de ResNet-50 (He et al., 2016) et ViT-B/16 (Dosovitskiy et al., 2021) |
+| `dino_feat_dist.csv` | `tools/dino_feat_dist.py` | Distance des représentations de DINO (Caron et al., 2021) |
+| `attention/` | `tools/vit_attention.py --data data` | Cartes d'attention [CLS] et *rollout* (Abnar & Zuidema, 2020) du ViT et de DINO |
+| `caption_importance.csv` | `tools/caption_importance.py --data data` | Part des 5 descriptions COCO (Chen et al., 2015) qui citent chaque objet |
+| `lowlevel.csv`, `layerwise_feat_dist.csv` | `tools/control_measures.py` | Différence de pixels, LPIPS (Zhang et al., 2018), saillance *spectral residual* (Hou & Zhang, 2007) ; distance couche par couche |
+| `freeview_fixations.csv`, `fixation_share.csv` | `tools/freeview_fixations.py` | Fixations COCO-FreeView (Chen et al., 2022) ramenées sur nos photos recadrées, et part des fixations sur chaque objet |
 
-`select_scenes.py --freeview` needs the COCO-FreeView fixation file (see
-below). It relaxes the selection criteria: COCO-FreeView holds the
-photographs of a visual-search study, mostly kitchens and desks. 46 scenes
-remain after review, with 3 to 8 changes each (198 variants: 101 erasures,
-97 colour changes, 21 of them on the main object).
-
-`stimuli/ATTRIBUTION.csv` gives the source and licence of every photograph
-(Creative Commons, mostly non-commercial: fine for research and teaching).
-
-## Comparing with the participants and with eye tracking
-
-| Script | What it compares |
-|--------|------------------|
-| `compare_with_models.py` | Participants' detection times with the models' saliency of each changed object and with `feat_dist`; within each trial, how often the change found first is the one the model rates highest (chance 33 %). Writes `build/comparison/`. |
-| `compare_eyetracking.py` | COCO-FreeView fixations, mapped onto our crops, with the models' maps (CC, NSS, against a centre-bias baseline); object by object, with the models' saliency, `feat_dist` and the participants' detection times (also with the object's area partialled out); within each trial, how often the change found first is the most fixated. Needs the fixation file (about 50 MB) in `build/eyetracking/`: `http://vision.cs.stonybrook.edu/~cvlab_download/COCOFreeView_fixations_trainval.json`. |
+Lancer dans cet ordre (`dino_feat_dist.py` avant `vit_attention.py`) :
 
 ```bash
-build/venv/Scripts/python tools/compare_with_models.py --data data
-build/venv/Scripts/python tools/compare_eyetracking.py --data data
-build/venv/Scripts/python tools/caption_importance.py --data data
+build/venv/Scripts/python tools/model_saliency.py
 build/venv/Scripts/python tools/dino_feat_dist.py
 build/venv/Scripts/python tools/vit_attention.py --data data
+build/venv/Scripts/python tools/caption_importance.py --data data
+build/venv/Scripts/python tools/control_measures.py
+build/venv/Scripts/python tools/freeview_fixations.py
 ```
 
-They write to `build/comparison/`; the outputs of the last run are copied in
-`results/` (see `results/RESULTATS.md`). `vit_attention.py` compares the
-self-attention maps of a supervised ViT-B/16 and of DINO (self-supervised)
-and, with `dino_feat_dist.py`, DINO's representation distance.
+Fichiers externes nécessaires, à placer dans `build/` :
+- `coco/annotations/` : `captions_train2017.json`, `captions_val2017.json`, `instances_train2017.json` et `instances_val2017.json` (dans `annotations_trainval2017.zip` de [COCO](https://cocodataset.org/#download)) ;
+- `eyetracking/COCOFreeView_fixations_trainval.json` (≈ 50 Mo) : http://vision.cs.stonybrook.edu/~cvlab_download/COCOFreeView_fixations_trainval.json ;
+- `scenes.json` : le recadrage de chaque photo, écrit par `tools/select_scenes.py` (niveau 3).
 
-`caption_importance.py` adds a third human measure: how many of the 5 COCO
-captions of each photograph mention each object (needs
-`captions_{train,val}2017.json` from `annotations_trainval2017.zip` in
-`build/coco/annotations/`).
+`freeview_fixations.py` replace les fixations sur nos photos (l'écran de COCO-FreeView était de 1680×1050, image centrée sans déformation, puis notre recadrage 4:3 en 1024×768), retire la première fixation de chaque observateur (sur le point de fixation central) et calcule, pour chaque objet, la part des fixations qui tombent sur son masque élargi de 15 px.
 
-## Model saliency
+### Niveau 3 — Refabriquer les stimuli à partir de COCO
 
-`tools/model_saliency.py` computes, for every variant, how salient the
-changed object is for two ImageNet classifiers, ResNet-50 (CNN) and ViT-B/16
-(transformer), both explained with Grad-CAM for the class they predict on the
-original photograph (images resized to 224×224). It needs two more packages:
+Voir la [section 8](#8-stimuli). Ce n'est utile que pour changer les photos ou les changements.
 
-```bash
-build/venv/Scripts/python -m pip install timm grad-cam
-build/venv/Scripts/python tools/model_saliency.py
-```
+---
 
-It writes `saliency/maps/<model>/<scene>.png` (map scaled 0–255, 1024×768) and
-`saliency/model_saliency.csv`, one row per variant and model:
+## 6. Déroulement de l'expérience
 
-| Column | Description |
-|--------|-------------|
-| `top1_class`, `top1_prob` | Class predicted on the original, and its probability |
-| `mass` | Share of the map's total saliency that falls on the object |
-| `ratio` | Mean saliency on the object / mean over the image (1 = average) |
-| `peak` | Highest saliency on the object |
-| `feat_dist` | 1 − cosine similarity of the penultimate features, original vs variant |
-| `js` | Jensen–Shannon divergence of the class probabilities, original vs variant |
-| `top1_changed` | The predicted class differs between original and variant |
+- **2 photos d'entraînement**, annoncées, avec retour (changements trouvés encadrés en vert, manqués en rouge), puis **25 photos** sans retour, dans un ordre aléatoire (environ 6 minutes).
+- **Les 25 photos sont tirées au hasard pour chaque participant** parmi 44, avec une probabilité qui augmente avec le nombre de changements possibles de la photo (poids = changements − 2). Les 2 photos d'entraînement sont les mêmes pour tout le monde.
+- **Pour chaque photo, 3 changements sont tirés au hasard** parmi ceux qu'elle offre (3 à 8). Les **gros changements** (objet principal, ou objet couvrant plus de 2,5 % de l'image) sont trouvés presque immédiatement : ils sont tirés avec 4 fois moins de poids que les autres.
+- La version originale ou modifiée vient en premier au hasard (pour un objet effacé : il disparaît ou il apparaît).
+- Tous les tirages dépendent du numéro de participant : le même numéro redonne la même session.
 
-Join it to the participants' data on `scene` + `variant`. Overlays for viewing
-go to `build/saliency_overlays/`.
+**Un essai**
 
-## Design
-
-- 2 practice scenes, with feedback (changes found framed in green, missed
-  ones in red), then **25 scenes** (about 6 minutes) in random order, no
-  feedback.
-- **The 25 scenes are drawn at random for each participant, weighted by how
-  many changes they offer**: weight = changes − 2 (a scene offering 3 changes
-  weighs 1, 5 changes 3, 8 changes 6; weighted draw without replacement). All
-  44 scenes get used, the richer ones more often:
-
-  | Changes offered | Scenes | Shown in (share of sessions) |
-  |---|---|---|
-  | 3 | 11 | 33 % |
-  | 4 | 15 | 55 % |
-  | 5 | 13 | 69 % |
-  | 6–8 | 5 | 82–91 % |
-
-  The 2 practice scenes, the same for everyone, are among those offering the
-  fewest changes (3). `-n` sets how many scenes are drawn.
-- **For each scene, 3 of its variants are drawn at random**, any type, a
-  different set for each participant when the scene has more than 3.
-  **Big changes** (the main object, or an object covering more than 2.5 % of
-  the photograph: 33 of the 198 variants) are found by nearly everyone, first,
-  in about a second, so they are drawn with a quarter of the weight of the
-  others (`bigWeight`): 9 % of the changes shown instead of 17 %, and at least
-  one in 27 % of the photos instead of 46 %. The `main_object` and
-  `mask_area` columns identify them in the data.
-- Whether the original or the changed version comes first in the cycle is
-  random (for an erased object: it disappears or appears).
-- Every draw is seeded by the subject ID: the same ID reproduces the session.
-
-## Trial
-
-| Phase | Duration |
-|-------|----------|
-| Fixation cross | 800 ms |
+| Phase | Durée |
+|-------|-------|
+| Croix de fixation | 800 ms |
 | Image A | 240 ms |
-| Blank (gray) | 80 ms |
+| Écran gris | 80 ms |
 | Image A′ | 240 ms |
-| Blank (gray) | 80 ms |
-| … repeated until the 3 changes are found, or 15 s | |
-| Inter-trial blank | 700 ms |
+| Écran gris | 80 ms |
+| … répété jusqu'à ce que les 3 changements soient trouvés, ou 15 s | |
+| Pause entre essais | 700 ms |
 
-Durations are rounded to whole display frames; the loop is VSYNC-locked and
-each time is the mouse event timestamp minus the first image's flip
-timestamp. A click within `-tolerance` px of a change not yet found finds it;
-other clicks are recorded as false clicks. Both images are re-encoded
-losslessly by the same encoder, so outside the 3 changed regions they are
-identical to the pixel (checked by `main_test.go`).
+Les durées sont arrondies au nombre entier d'images de l'écran ; l'affichage est synchronisé sur le rafraîchissement de l'écran (VSYNC). Le temps de détection est mesuré entre l'affichage de la première image et le clic. Un clic à moins de 25 px d'un changement pas encore trouvé le trouve ; les autres clics sont enregistrés comme « clics à côté ».
 
-## Running
+---
+
+## 7. Format des données
+
+Une ligne **par objet changé** (3 par essai) dans chaque `.csv` :
+
+| Colonne | Contenu |
+|---------|---------|
+| `phase`, `trial` | `practice` ou `main` ; numéro de l'essai |
+| `scene`, `changes` | Photo (`s` + identifiant COCO) ; les 3 variantes montrées, séparées par `\|` |
+| `order` | `original_first` ou `changed_first` |
+| `variant`, `object` | Variante de cette ligne et catégorie COCO de l'objet |
+| `main_object` | `true` si c'est l'objet principal de la photo |
+| `change` | `colour` (couleur) ou `disappear` (disparition) |
+| `found`, `rank` | Trouvé ou non ; 1, 2 ou 3 = trouvé en 1er, 2e, 3e (0 = pas trouvé) |
+| `rt_ms` | Temps entre la première image et le clic qui l'a trouvé (la durée maximale s'il n'est pas trouvé) |
+| `click_x`, `click_y`, `dist_px` | Position du clic en pixels de l'image (origine en haut à gauche) et distance à l'objet (−1 si pas trouvé) |
+| `mask_cx`, `mask_cy`, `mask_area` | Centre et surface de l'objet en pixels |
+| `n_found` | Nombre de changements trouvés dans l'essai (0 à 3) |
+| `false_clicks` | Clics à côté, au format `x:y:ms`, séparés par `\|` |
+| `trial_ms`, `cycles` | Durée de l'essai ; nombre de cycles A – gris – A′ – gris |
+
+---
+
+## 8. Stimuli
+
+`stimuli/` contient, pour chaque photo, `original.jpg` (1024×768) et, pour chaque changement possible `vK` :
+- `vK_patch.jpg` : le rectangle de l'image où la variante diffère de l'original (position `patch_x`, `patch_y` dans `manifest.csv`) ;
+- `vK_mask.png` : le masque de l'objet (sert à évaluer les clics) ;
+- `vK_region.png` : la zone recollée sur l'original (le masque élargi de 25 px).
+
+`stimuli/manifest.csv` décrit les 198 changements (101 disparitions, 97 changements de couleur, dont 21 sur l'objet principal) et `stimuli/ATTRIBUTION.csv` la source et la licence de chaque photo (Creative Commons, surtout non commerciales : utilisables pour la recherche et l'enseignement).
+
+**Refabriquer les stimuli.** Ils sont construits à partir de COCO 2017 (Lin et al., 2014) par les scripts de `tools/` ; les effacements utilisent l'inpainting LaMa (Suvorov et al., 2022). Il faut, en plus du niveau 2 : `annotations_trainval2017.zip` et `val2017.zip` de COCO dans `build/coco/`, les poids `big-lama.pt` ([simple-lama-inpainting](https://github.com/enesmsahin/simple-lama-inpainting/releases)) dans `build/models/`, et le fichier d'oculométrie COCO-FreeView dans `build/eyetracking/`.
 
 ```bash
-go run . -w -s 1
+build/venv/Scripts/python tools/select_scenes.py --freeview    # choix des photos
+build/venv/Scripts/python tools/make_variants.py               # recadrage et fabrication des variantes
+build/venv/Scripts/python tools/contact_sheets.py              # planches avant / après pour vérifier
+build/venv/Scripts/python tools/export_stimuli.py --freeview   # retire les variantes de tools/rejected.txt, copie dans stimuli/
+build/venv/Scripts/python tools/make_patches.py                # remplace chaque variante par son rectangle
 ```
 
-| Flag | Default | Description |
-|------|---------|-------------|
-| `-w` | off | Windowed mode |
-| `-d N` | -1 | Display index |
-| `-s N` | — | Subject ID (selects the changes and seeds the draw) |
-| `-n N` | 25 | Scenes per participant |
-| `-max MS` | 15000 | Trial timeout |
-| `-tolerance PX` | 25 | A click within this distance of a changed object finds it |
-| `-practice` | true | Run the practice trials (`-practice=false` to skip) |
+---
 
-## Output
+## 9. Références
 
-One row **per changed object** (3 per trial) in `goxpy_data/…csv`:
+- Abnar, S., & Zuidema, W. (2020). Quantifying attention flow in transformers. *Proceedings of ACL 2020*, 4190–4197.
+- Caron, M., Touvron, H., Misra, I., Jégou, H., Mairal, J., Bojanowski, P., & Joulin, A. (2021). Emerging properties in self-supervised vision transformers. *Proceedings of ICCV 2021*, 9650–9660.
+- Chen, X., Fang, H., Lin, T.-Y., Vedantam, R., Gupta, S., Dollár, P., & Zitnick, C. L. (2015). Microsoft COCO Captions: Data collection and evaluation server. *arXiv:1504.00325*.
+- Chen, Y., Yang, Z., Chakraborty, S., Mondal, S., Ahn, S., Samaras, D., Hoai, M., & Zelinsky, G. (2022). Characterizing target-absent human attention. *CVPR Workshops 2022*, 5031–5040. (Jeu de données COCO-FreeView.)
+- de Leeuw, J. R. (2024). DataPipe: Born-open data collection for online experiments. *Behavior Research Methods*, 56, 2499–2506.
+- Dosovitskiy, A., et al. (2021). An image is worth 16×16 words: Transformers for image recognition at scale. *ICLR 2021*.
+- He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *Proceedings of CVPR 2016*, 770–778.
+- Hou, X., & Zhang, L. (2007). Saliency detection: A spectral residual approach. *Proceedings of CVPR 2007*.
+- Lin, T.-Y., et al. (2014). Microsoft COCO: Common objects in context. *Proceedings of ECCV 2014*, 740–755.
+- Pallier, C. (2026). *goxpyriment: a Go framework for behavioral and psychological experiments*. https://github.com/chrplr/goxpyriment
+- Rensink, R. A., O'Regan, J. K., & Clark, J. J. (1997). To see or not to see: The need for attention to perceive changes in scenes. *Psychological Science*, 8(5), 368–373.
+- Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., & Batra, D. (2017). Grad-CAM: Visual explanations from deep networks via gradient-based localization. *Proceedings of ICCV 2017*, 618–626.
+- Suvorov, R., et al. (2022). Resolution-robust large mask inpainting with Fourier convolutions (LaMa). *WACV 2022*, 2149–2159.
+- Zhang, R., Isola, P., Efros, A. A., Shechtman, E., & Wang, O. (2018). The unreasonable effectiveness of deep features as a perceptual metric. *Proceedings of CVPR 2018*, 586–595.
 
-| Column | Description |
-|--------|-------------|
-| `phase`, `trial` | `practice` or `main`; trial number within the phase |
-| `scene`, `changes` | Scene ID (`s` + COCO image ID); the 3 variants shown, separated by `\|` |
-| `order` | `original_first` or `changed_first` |
-| `variant`, `object` | This row's variant and the COCO category of its object |
-| `main_object` | `true` if the change is on the scene's main object |
-| `change` | `colour` or `disappear` |
-| `found`, `rank` | Whether it was found; 1, 2 or 3 = found first, second, third (0 = not found) |
-| `rt_ms` | Time from the first image onset to the click that found it (the timeout if not found) |
-| `click_x`, `click_y`, `dist_px` | That click in image pixels, origin top-left, and its distance to the object (−1 if not found) |
-| `mask_cx`, `mask_cy`, `mask_area` | Object centroid and area in pixels |
-| `n_found` | Changes found in the trial (0–3) |
-| `false_clicks` | Clicks away from every change, `x:y:ms` separated by `\|` |
-| `trial_ms`, `cycles` | Trial duration; completed A–blank–A′–blank cycles |
-
-`dist_px` is stored so the criterion can be changed at analysis time.
-
-## References
-
-Rensink, R. A., O'Regan, J. K., & Clark, J. J. (1997). To see or not to see:
-The need for attention to perceive changes in scenes. *Psychological Science*,
-8(5), 368–373.
-
-Lin, T.-Y., et al. (2014). Microsoft COCO: Common objects in context.
-*ECCV 2014*, 740–755.
-
-Chen, Y., Yang, Z., Chakraborty, S., Mondal, S., Ahn, S., Samaras, D.,
-Hoai, M., & Zelinsky, G. (2022). Characterizing target-absent human
-attention. *CVPR Workshops 2022* (COCO-FreeView eye-tracking data).
-
-Suvorov, R., et al. (2022). Resolution-robust large mask inpainting with
-Fourier convolutions (LaMa). *WACV 2022*, 2149–2159.
+Les références complètes des méthodes d'analyse sont à la fin de `analyse.ipynb`.

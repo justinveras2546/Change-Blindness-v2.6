@@ -1,0 +1,7 @@
+# Packages for analyse.ipynb (Python 3.10+)
+numpy
+pandas
+scipy
+matplotlib
+pillow
+jupyter

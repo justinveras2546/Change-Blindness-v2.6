@@ -1,0 +1,13 @@
+subject_id,phase,trial,scene,changes,order,variant,object,main_object,change,found,rank,rt_ms,click_x,click_y,dist_px,mask_cx,mask_cy,mask_area,n_found,false_clicks,trial_ms,cycles
+836260,"practice",1,"s65484","v2|v3|v4","changed_first","v2","spoon",false,"disappear",false,0,"15000.0","-1.0","-1.0","-1.0","473.0","192.0",3477,1,"","29966.2",23
+836260,"practice",1,"s65484","v2|v3|v4","changed_first","v3","spoon",false,"colour",false,0,"15000.0","-1.0","-1.0","-1.0","397.1","162.1",2677,1,"","29966.2",23
+836260,"practice",1,"s65484","v2|v3|v4","changed_first","v4","fork",false,"disappear",true,1,"5461.3","544.0","184.7","0.0","545.4","163.8",2449,1,"","29966.2",23
+836260,"practice",2,"s29377","v1|v2|v3","original_first","v1","potted plant",false,"disappear",false,0,"15000.0","-1.0","-1.0","-1.0","379.4","408.3",4266,1,"497:299:23739|921:420:27090","29983.6",23
+836260,"practice",2,"s29377","v1|v2|v3","original_first","v2","cup",false,"colour",true,1,"5513.9","300.7","518.7","0.0","282.9","536.7",1932,1,"497:299:23739|921:420:27090","29983.6",23
+836260,"practice",2,"s29377","v1|v2|v3","original_first","v3","bowl",false,"disappear",false,0,"15000.0","-1.0","-1.0","-1.0","191.9","548.5",1256,1,"497:299:23739|921:420:27090","29983.6",23
+836260,"main",1,"s78085","v2|v3|v4","changed_first","v2","chair",false,"colour",true,3,"22547.8","489.3","690.7","0.0","462.4","708.0",15214,3,"208:279:10741","22576.8",17
+836260,"main",1,"s78085","v2|v3|v4","changed_first","v3","clock",false,"disappear",true,2,"4305.8","888.7","480.0","0.0","887.8","473.5",4063,3,"208:279:10741","22576.8",17
+836260,"main",1,"s78085","v2|v3|v4","changed_first","v4","mouse",false,"disappear",true,1,"3156.6","766.0","476.0","0.0","746.9","477.2",1510,3,"208:279:10741","22576.8",17
+836260,"main",2,"s68162","v1|v3|v6","original_first","v1","chair",true,"colour",true,1,"1618.7","466.7","620.7","0.0","443.7","575.5",86815,3,"","4607.1",3
+836260,"main",2,"s68162","v1|v3|v6","original_first","v3","chair",false,"colour",true,2,"3107.6","80.0","388.0","0.0","113.1","412.7",13718,3,"","4607.1",3
+836260,"main",2,"s68162","v1|v3|v6","original_first","v6","chair",false,"colour",true,3,"4606.3","330.7","270.0","1.5","337.9","293.1",3396,3,"","4607.1",3
