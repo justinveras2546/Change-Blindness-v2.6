@@ -4,6 +4,8 @@ Expérience de **cécité au changement** (paradigme du *flicker* ; Rensink, O'R
 
 **Question de recherche.** Les objets que les humains remarquent sont-ils ceux qui comptent pour les réseaux de neurones de vision (ResNet-50, ViT-B/16, DINO) ? Et quelle mesure des réseaux s'en approche le plus : leurs **cartes de saillance** (Grad-CAM, attention) ou la **perturbation de leurs représentations internes** par le changement ?
 
+**Travaux précédents.** Ma et al. (2013) ont déjà prédit la difficulté à voir un changement avec un modèle de saillance calculé à partir des propriétés de l'image (complexité du fond, ampleur du changement), sans réseau de neurones. Kiat et Luck (2026) ont prédit la détection des changements dans des scènes réelles à partir de la distance entre les représentations des deux images dans un réseau de neurones (CORnet-S). Ce projet compare de la même façon les objets trouvés par les humains à la saillance et aux représentations de réseaux de vision actuels.
+
 Toutes les photos viennent de **COCO-FreeView** (Chen et al., 2022) : 10 observateurs les ont regardées librement pendant 5 s avec un oculomètre. On peut donc aussi comparer la détection des changements au regard humain.
 
 - **Passer l'expérience en ligne :** https://justinveras2546.github.io/Change-Blindness-v2.6/
@@ -327,7 +329,9 @@ build/venv/Scripts/python tools/make_patches.py                # remplace chaque
 - Dosovitskiy, A., et al. (2021). An image is worth 16×16 words: Transformers for image recognition at scale. *ICLR 2021*.
 - He, K., Zhang, X., Ren, S., & Sun, J. (2016). Deep residual learning for image recognition. *Proceedings of CVPR 2016*, 770–778.
 - Hou, X., & Zhang, L. (2007). Saliency detection: A spectral residual approach. *Proceedings of CVPR 2007*.
+- Kiat, J. E., & Luck, S. J. (2026). A population vector model of visual working memory for real-world scenes. *Journal of Experimental Psychology: General*, 155(5), 1257–1281. https://doi.org/10.1037/xge0001921
 - Lin, T.-Y., et al. (2014). Microsoft COCO: Common objects in context. *Proceedings of ECCV 2014*, 740–755.
+- Ma, L.-Q., Xu, K., Wong, T.-T., Jiang, B.-Y., & Hu, S.-M. (2013). Change blindness images. *IEEE Transactions on Visualization and Computer Graphics*, 19(11), 1808–1819. https://doi.org/10.1109/TVCG.2013.99
 - Pallier, C. (2026). *goxpyriment: a Go framework for behavioral and psychological experiments*. https://github.com/chrplr/goxpyriment
 - Rensink, R. A., O'Regan, J. K., & Clark, J. J. (1997). To see or not to see: The need for attention to perceive changes in scenes. *Psychological Science*, 8(5), 368–373.
 - Selvaraju, R. R., Cogswell, M., Das, A., Vedantam, R., Parikh, D., & Batra, D. (2017). Grad-CAM: Visual explanations from deep networks via gradient-based localization. *Proceedings of ICCV 2017*, 618–626.
